@@ -1,19 +1,24 @@
 package com.sameerasw.plan.ui.components.sheets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.List
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.sameerasw.plan.data.local.TaskListEntity
+import com.sameerasw.plan.ui.components.RoundedCardContainer
 import com.sameerasw.plan.utils.HapticUtil
+import com.sameerasw.plan.utils.getCalendarShape
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,28 +68,56 @@ fun AllListsBottomSheet(
 
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(lists, key = { it.id }) { list ->
-                    ListItem(
-                        headlineContent = { Text(list.title) },
-                        trailingContent = {
+                    RoundedCardContainer(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentPadding = 12.dp,
+                        cornerRadius = 20.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // List Indicator
+                            val shape = getCalendarShape(list.id.hashCode().toLong())
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(shape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.List,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp).align(Alignment.Center),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            
+                            Spacer(modifier = Modifier.width(16.dp))
+                            
+                            Text(
+                                text = list.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            
                             IconButton(onClick = { 
                                 HapticUtil.performVirtualKeyHaptic(view)
                                 onDeleteList(list.id) 
                             }) {
                                 Icon(
-                                    Icons.Rounded.Delete, 
+                                    imageVector = Icons.Rounded.Delete, 
                                     contentDescription = "Delete",
-                                    tint = MaterialTheme.colorScheme.error
+                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                        ),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                        }
+                    }
                 }
             }
         }

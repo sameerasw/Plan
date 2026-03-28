@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.unit.dp
 import com.sameerasw.plan.R
 import com.sameerasw.plan.data.local.TaskListEntity
@@ -119,6 +120,7 @@ fun DynamicCarouselToolbar(
 
 
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ToolbarTabItem(
     isSelected: Boolean,
@@ -130,46 +132,51 @@ fun ToolbarTabItem(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        onClick = {
-            HapticUtil.performVirtualKeyHaptic(view)
-            onClick()
-        },
-        modifier = modifier
-            .fillMaxHeight()
-            .widthIn(min = 48.dp)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onLongPress = {
-                        if (onLongClick != null) {
-                            HapticUtil.performVirtualKeyHaptic(view)
-                            onLongClick()
-                        }
-                    },
-                    onTap = {
-                        HapticUtil.performVirtualKeyHaptic(view)
-                        onClick()
-                    }
-                )
-            },
         shape = CircleShape,
         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color.Transparent,
-        contentColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+        contentColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+        modifier = modifier.padding(vertical = 4.dp, horizontal = 4.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = if (isSelected) 16.dp else 4.dp)
+            modifier = Modifier
+                .combinedClickable(
+                    onClick = {
+                        HapticUtil.performVirtualKeyHaptic(view)
+                        onClick()
+                    },
+                    onLongClick = onLongClick?.let {
+                        {
+                            HapticUtil.performVirtualKeyHaptic(view)
+                            it()
+                        }
+                    }
+                )
+                .padding(horizontal = if (isSelected) 16.dp else 12.dp, vertical = 8.dp)
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                )
         ) {
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = label,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp),
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary
             )
-            if (isSelected) {
-                Spacer(modifier = Modifier.width(8.dp))
+            
+            AnimatedVisibility(
+                visible = isSelected,
+                enter = fadeIn(animationSpec = tween(200)) + expandHorizontally(animationSpec = tween(200)),
+                exit = fadeOut(animationSpec = tween(150)) + shrinkHorizontally(animationSpec = tween(150))
+            ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 8.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
