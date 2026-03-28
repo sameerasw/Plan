@@ -19,3 +19,19 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Gson rules
+-keep class com.google.gson.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*
+
+# Room rules (to avoid crashes with entities/DAOs)
+-keep class * extends androidx.room.RoomDatabase
+-keep class * extends androidx.room.Entity
+-keep @androidx.room.Entity class * { *; }
+-keep interface * extends androidx.room.Dao { *; }
+
+# Keep data models and repositories to prevent over-minification crashes
+-keep class com.sameerasw.plan.data.** { *; }
+-keep class com.sameerasw.plan.domain.** { *; }
+-keep class com.sameerasw.plan.ui.models.** { *; }
