@@ -49,6 +49,7 @@ fun EventItem(
     onToggleTaskDone: (TaskEntity) -> Unit = {},
     isHighlighted: Boolean = false,
     fillEventCards: Boolean = false,
+    showIndicator: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -106,32 +107,34 @@ fun EventItem(
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val shape = getCalendarShape(item.itemId.hashCode().toLong())
-            val indicatorBg = if (isHighlighted) eventColor else if (fillEventCards) contentColor else eventColor
-            
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(shape)
-                    .background(indicatorBg)
-            ) {
-                if (isTask && taskEntity != null) {
-                    val priorityColor = when (taskEntity.priority) {
-                        TaskPriority.MUST_DO -> Color.Red
-                        TaskPriority.SHOULD_DO -> Color.Yellow
-                        TaskPriority.WILL_DO -> Color.Green
+            if (showIndicator) {
+                val shape = getCalendarShape(item.itemId.hashCode().toLong())
+                val indicatorBg = if (isHighlighted) eventColor else if (fillEventCards) contentColor else eventColor
+                
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(shape)
+                        .background(indicatorBg)
+                ) {
+                    if (isTask && taskEntity != null) {
+                        val priorityColor = when (taskEntity.priority) {
+                            TaskPriority.MUST_DO -> Color.Red
+                            TaskPriority.SHOULD_DO -> Color.Yellow
+                            TaskPriority.WILL_DO -> Color.Green
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(priorityColor)
+                        )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(priorityColor)
-                    )
                 }
+                
+                Spacer(modifier = Modifier.width(16.dp))
             }
-            
-            Spacer(modifier = Modifier.width(16.dp))
             
             Column(modifier = Modifier.weight(1f)) {
                 Text(

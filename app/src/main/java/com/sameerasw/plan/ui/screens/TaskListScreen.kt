@@ -29,7 +29,7 @@ fun TaskListScreen(
     val density = LocalDensity.current
     val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val statusBarHeightPx = with(density) { topPadding.toPx() }
-    val topBlurHeightPx = statusBarHeightPx + with(density) { 64.dp.toPx() }
+    val topBlurHeightPx = statusBarHeightPx + with(density) { 16.dp.toPx() }
     
     Box(modifier = Modifier.fillMaxSize()) {
         if (tasks.isEmpty()) {
@@ -56,28 +56,20 @@ fun TaskListScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp, 
                     end = 16.dp, 
-                    top = topPadding + 64.dp, 
+                    top = topPadding + 16.dp, 
                     bottom = 150.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 item {
-                    Text(
-                        text = list.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                }
-                
-                item {
                     com.sameerasw.plan.ui.components.RoundedCardContainer {
                         tasks.forEach { task ->
                             EventItem(
                                 item = TaskItemModel(task),
                                 onClick = { planViewModel.selectTask(task) },
-                                onToggleTaskDone = { planViewModel.toggleTaskDone(it) }
+                                onToggleTaskDone = { planViewModel.toggleTaskDone(it) },
+                                showIndicator = false
                             )
                         }
                     }

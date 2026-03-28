@@ -75,11 +75,11 @@ fun DynamicCarouselToolbar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Start
             ) {
-                // All Tasks / Schedule
+                // Plan Tasks / Schedule
                 ToolbarTabItem(
                     isSelected = selectedIndex == 0,
                     iconRes = R.drawable.rounded_calendar_view_day_24,
-                    label = "All",
+                    label = "Plan",
                     onClick = onSelectAllTasks,
                     view = view
                 )
