@@ -133,11 +133,7 @@ fun TaskDetailBottomSheet(
                 modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
             )
             
-            RoundedCardContainer(
-                containerColor = Color.Transparent,
-                contentPadding = 8.dp,
-                cornerRadius = 24.dp
-            ) {
+            RoundedCardContainer{
                 // List Selector Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),

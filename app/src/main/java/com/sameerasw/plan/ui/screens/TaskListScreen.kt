@@ -8,12 +8,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.sameerasw.plan.data.local.TaskListEntity
 import com.sameerasw.plan.data.repository.TaskRepository
 import com.sameerasw.plan.ui.components.EventItem
 import com.sameerasw.plan.ui.models.TaskItemModel
 import com.sameerasw.plan.ui.viewmodels.PlanViewModel
+import com.sameerasw.plan.ui.modifiers.BlurDirection
+import com.sameerasw.plan.ui.modifiers.progressiveBlur
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
@@ -23,6 +26,10 @@ fun TaskListScreen(
     planViewModel: PlanViewModel = viewModel()
 ) {
     val tasks by taskRepository.getTasksForList(list.id).collectAsState(initial = emptyList())
+    val density = LocalDensity.current
+    val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarHeightPx = with(density) { topPadding.toPx() }
+    val topBlurHeightPx = statusBarHeightPx + with(density) { 64.dp.toPx() }
     
     Box(modifier = Modifier.fillMaxSize()) {
         if (tasks.isEmpty()) {
@@ -39,14 +46,21 @@ fun TaskListScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .progressiveBlur(
+                        blurRadius = 40f,
+                        height = topBlurHeightPx,
+                        direction = BlurDirection.TOP
+                    ),
                 contentPadding = PaddingValues(
                     start = 16.dp, 
                     end = 16.dp, 
-                    top = 100.dp, 
+                    top = topPadding + 64.dp, 
                     bottom = 150.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 item {
                     Text(
