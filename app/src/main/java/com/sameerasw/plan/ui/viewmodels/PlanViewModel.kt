@@ -11,21 +11,44 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.sameerasw.plan.data.local.PlanDatabase
+import com.sameerasw.plan.data.local.TaskEntity
+import com.sameerasw.plan.data.local.TaskStatus
+import com.sameerasw.plan.data.repository.TaskRepository
+import com.sameerasw.plan.ui.models.ScheduleItem
+import com.sameerasw.plan.ui.models.TaskItemModel
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 
 class PlanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val context = application.applicationContext
     private val calendarManager = CalendarManager(context)
     private val settingsManager = CalendarSettingsManager(context)
+    private val database = PlanDatabase.getDatabase(context)
+    private val taskRepository = TaskRepository(database.taskDao(), database.taskListDao())
 
     private val _events = MutableStateFlow<List<CalendarEvent>>(emptyList())
+    // Expose raw events optionally, but UI consumes scheduleItems
     val events: StateFlow<List<CalendarEvent>> = _events.asStateFlow()
+
+    // Unified stream of ScheduleItems
+    val scheduleItems: StateFlow<List<ScheduleItem>> = combine(
+        _events,
+        taskRepository.scheduledTasks
+    ) { eventsList, tasksList ->
+        val items = mutableListOf<ScheduleItem>()
+        items.addAll(eventsList)
+        // Only include tasks with a date-time in the Schedule view
+        items.addAll(tasksList.filter { it.dateTime != null }.map { TaskItemModel(it) })
+        // Sort by startTime
+        items.sortBy { it.startTime }
+        items
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -71,25 +94,25 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
     // --- Computed States ---
 
     // 1. Ongoing Events (Happening Now)
-    val ongoingEvents: StateFlow<List<CalendarEvent>> = _events.map { eventList ->
+    val ongoingEvents: StateFlow<List<ScheduleItem>> = scheduleItems.map { itemList ->
         val currentTime = java.time.LocalDateTime.now()
-        eventList.filter { event ->
-            !event.isAllDay &&
-            !event.start.isAfter(currentTime) &&
-            !event.end.isBefore(currentTime)
+        itemList.filter { item ->
+            !item.isAllDayItem &&
+            !item.startTime.isAfter(currentTime) &&
+            !item.endTime.isBefore(currentTime)
         }
     }.flowOn(Dispatchers.Default)
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // 2. Today's Events (Day View)
-    val todayEvents: StateFlow<List<CalendarEvent>> = _events.map { eventList ->
+    val todayEvents: StateFlow<List<ScheduleItem>> = scheduleItems.map { itemList ->
         val today = java.time.LocalDate.now()
         val startOfToday = today.atStartOfDay()
         val startOfTomorrow = today.plusDays(1).atStartOfDay()
         
-        eventList.filter { event ->
-            val eventStart = event.start
-            val eventEnd = event.end
+        itemList.filter { item ->
+            val eventStart = item.startTime
+            val eventEnd = item.endTime
             eventStart.isBefore(startOfTomorrow) && eventEnd.isAfter(startOfToday)
         }
     }.flowOn(Dispatchers.Default)
@@ -97,18 +120,18 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
 
     // 3. Grouped Schedule Events (Schedule View)
     // Returns a Map of Date -> (AllDayList, TimedList)
-    val scheduleGroups: StateFlow<Map<java.time.LocalDate, Pair<List<CalendarEvent>, List<CalendarEvent>>>> = 
-        combine(_events, ongoingEvents) { eventList, ongoing ->
+    val scheduleGroups: StateFlow<Map<java.time.LocalDate, Pair<List<ScheduleItem>, List<ScheduleItem>>>> = 
+        combine(scheduleItems, ongoingEvents) { itemList, ongoing ->
             val today = java.time.LocalDate.now()
-            val baseGroups = eventList.filter { it !in ongoing }
-                .groupBy { it.start.toLocalDate() }
+            val baseGroups = itemList.filter { it !in ongoing }
+                .groupBy { it.startTime.toLocalDate() }
                 .mapValues { (_, dayEvents) ->
-                    dayEvents.partition { it.isAllDay }
+                    dayEvents.partition { it.isAllDayItem }
                 }
                 .toMutableMap()
             
             if (!baseGroups.containsKey(today)) {
-                baseGroups[today] = emptyList<CalendarEvent>() to emptyList<CalendarEvent>()
+                baseGroups[today] = emptyList<ScheduleItem>() to emptyList<ScheduleItem>()
             }
             
             baseGroups.toSortedMap()
@@ -116,6 +139,19 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     
+    fun toggleTaskDone(task: TaskEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val newStatus = if (task.status == TaskStatus.DONE) TaskStatus.PLANNED else TaskStatus.DONE
+            taskRepository.updateTask(task.copy(status = newStatus, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun createTask(task: TaskEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            taskRepository.createTask(task)
+        }
+    }
+
     fun onPermissionGranted() {
         checkPermissionAndLoad()
     }

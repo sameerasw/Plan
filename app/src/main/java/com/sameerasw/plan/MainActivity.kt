@@ -25,8 +25,9 @@ import androidx.compose.ui.zIndex
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
-import com.sameerasw.plan.ui.components.EssentialsFloatingToolbar
-import com.sameerasw.plan.ui.components.ToolbarItem
+import com.sameerasw.plan.data.local.PlanDatabase
+import com.sameerasw.plan.data.repository.TaskRepository
+import com.sameerasw.plan.ui.components.DynamicCarouselToolbar
 import com.sameerasw.plan.ui.modifiers.BlurDirection
 import com.sameerasw.plan.ui.modifiers.progressiveBlur
 import com.sameerasw.plan.ui.screens.PlanScreen
@@ -34,6 +35,9 @@ import com.sameerasw.plan.ui.screens.PlanSettingsScreen
 import com.sameerasw.plan.ui.theme.PlanTheme
 import com.sameerasw.plan.utils.HapticUtil
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sameerasw.plan.ui.screens.TaskListScreen
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 class MainActivity : AppCompatActivity() {
@@ -89,16 +93,18 @@ class MainActivity : AppCompatActivity() {
         setContent {
             PlanTheme {
                 val view = LocalView.current
-                val scope = rememberCoroutineScope()
-                val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
-                var showPlanSettings by remember { mutableStateOf(false) }
+                val context = LocalContext.current
+                val db = remember { PlanDatabase.getDatabase(context) }
+                val taskRepository = remember { TaskRepository(db.taskDao(), db.taskListDao()) }
+                val lists by taskRepository.allLists.collectAsState(initial = emptyList())
 
-                val tabs = listOf(
-                    Triple(R.string.tab_tasks, R.drawable.rounded_calendar_view_day_24, 0),
-                    Triple(R.string.tab_calendar, R.drawable.rounded_calendar_24, 1),
-                    Triple(R.string.tab_notes, R.drawable.rounded_notes_24, 2),
-                    Triple(R.string.tab_settings, R.drawable.rounded_settings_24, 3)
-                )
+                val scope = rememberCoroutineScope()
+                val pagerState = rememberPagerState(initialPage = 0, pageCount = { 1 + lists.size })
+                var showPlanSettings by remember { mutableStateOf(false) }
+                var showAddTaskSheet by remember { mutableStateOf(false) }
+                var showAllListsSheet by remember { mutableStateOf(false) }
+                
+                val planViewModel: com.sameerasw.plan.ui.viewmodels.PlanViewModel = viewModel()
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     Scaffold(
@@ -113,8 +119,6 @@ class MainActivity : AppCompatActivity() {
                         val bottomBlurHeightPx = with(density) { bottomToolbarPadding.toPx() }
 
                         Box(modifier = Modifier.fillMaxSize()) {
-                            // Main Content with BOTTOM blur only at this level
-                            // (TOP blur will be handled per-screen to keep the Date Chip sharp)
                             HorizontalPager(
                                 state = pagerState,
                                 modifier = Modifier
@@ -131,41 +135,44 @@ class MainActivity : AppCompatActivity() {
                                     0 -> PlanScreen(
                                         onSettingsClick = { showPlanSettings = true }
                                     )
-                                    else -> Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Content for ${stringResource(tabs[page].first)}",
-                                            style = MaterialTheme.typography.headlineMedium
-                                        )
+                                    else -> {
+                                        val list = lists.getOrNull(page - 1)
+                                        if (list != null) {
+                                            TaskListScreen(
+                                                list = list,
+                                                taskRepository = taskRepository,
+                                                planViewModel = planViewModel
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            // Essentials Floating Toolbar - Always above blur
-                            EssentialsFloatingToolbar(
+                            // Dynamic Carousel replacing the static toolbar
+                            DynamicCarouselToolbar(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .zIndex(2f),
+                                    .zIndex(10f),
+                                lists = lists,
                                 selectedIndex = pagerState.currentPage,
-                                items = tabs.map { (labelRes, iconRes, index) ->
-                                    ToolbarItem(
-                                        iconRes = iconRes,
-                                        labelRes = labelRes,
-                                        onClick = {
-                                            HapticUtil.performUIHaptic(view)
-                                            scope.launch {
-                                                pagerState.animateScrollToPage(index)
-                                            }
-                                        }
-                                    )
-                                },
+                                    onSelectAllTasks = {
+                                        scope.launch { pagerState.animateScrollToPage(0) }
+                                    },
+                                    onSelectList = { pageIndex ->
+                                        scope.launch { pagerState.animateScrollToPage(pageIndex) }
+                                    },
+                                    onOpenAllLists = {
+                                        HapticUtil.performUIHaptic(view)
+                                        showAllListsSheet = true
+                                    },
+                                    onLongPressList = { list ->
+                                        // TODO: Show context menu for list (Edit/Delete)
+                                    },
                                 floatingActionButton = {
                                     FloatingActionButton(
                                         onClick = {
                                             HapticUtil.performVirtualKeyHaptic(view)
-                                            // Handle global FAB action if needed
+                                            showAddTaskSheet = true
                                         },
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -180,6 +187,43 @@ class MainActivity : AppCompatActivity() {
                                 }
                             )
                         }
+                    }
+
+                    // New Task Bottom Sheet
+                    if (showAddTaskSheet) {
+                        val currentListId = if (pagerState.currentPage > 0) {
+                            lists.getOrNull(pagerState.currentPage - 1)?.id
+                        } else null
+
+                        com.sameerasw.plan.ui.components.sheets.QuickAddTaskBottomSheet(
+                            onDismissRequest = { showAddTaskSheet = false },
+                            onTaskCreated = { planViewModel.createTask(it) },
+                            initialListId = currentListId
+                        )
+                    }
+
+                    // All Lists Bottom Sheet
+                    if (showAllListsSheet) {
+                        com.sameerasw.plan.ui.components.sheets.AllListsBottomSheet(
+                            lists = lists,
+                            onDismissRequest = { showAllListsSheet = false },
+                            onCreateList = { title ->
+                                scope.launch {
+                                    taskRepository.createList(
+                                        com.sameerasw.plan.data.local.TaskListEntity(
+                                            title = title,
+                                            iconResName = "rounded_notes_24",
+                                            colorHex = "#FF0000"
+                                        )
+                                    )
+                                }
+                            },
+                            onDeleteList = { id ->
+                                scope.launch {
+                                    taskRepository.deleteListSoft(id)
+                                }
+                            }
+                        )
                     }
 
                     // Overlay Settings Screen

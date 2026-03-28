@@ -70,6 +70,8 @@ import com.sameerasw.plan.ui.components.DaySection
 import com.sameerasw.plan.ui.components.cards.CalendarPermissionCard
 import com.sameerasw.plan.ui.components.sheets.EventDetailBottomSheet
 import com.sameerasw.plan.ui.models.CalendarEvent
+import com.sameerasw.plan.ui.models.ScheduleItem
+import com.sameerasw.plan.ui.models.TaskItemModel
 import com.sameerasw.plan.ui.viewmodels.PlanViewModel
 import com.sameerasw.plan.utils.HapticUtil
 import com.sameerasw.plan.ui.modifiers.BlurDirection
@@ -85,7 +87,7 @@ fun PlanScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val events by viewModel.events.collectAsState()
+    val events by viewModel.scheduleItems.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val hasPermission by viewModel.hasPermission.collectAsState()
     val fillEventCards by viewModel.fillEventCards.collectAsState()
@@ -133,13 +135,22 @@ fun PlanScreen(
         }
     }
 
-    var selectedEvent by remember { mutableStateOf<CalendarEvent?>(null) }
+    var selectedItem by remember { mutableStateOf<ScheduleItem?>(null) }
 
-    selectedEvent?.let { event ->
-        EventDetailBottomSheet(
-            event = event,
-            onDismissRequest = { selectedEvent = null }
-        )
+    selectedItem?.let { item ->
+        when (item) {
+            is CalendarEvent -> {
+                EventDetailBottomSheet(
+                    event = item,
+                    onDismissRequest = { selectedItem = null }
+                )
+            }
+            is TaskItemModel -> {
+                // Task Detail Sheet to be implemented in Phase 4.
+                // For now, dismiss immediately.
+                selectedItem = null
+            }
+        }
     }
 
     val listState = rememberLazyListState()
@@ -190,7 +201,8 @@ fun PlanScreen(
                     partitionedEvents = partitioned,
                     fillEventCards = fillEventCards,
                     isDarkTheme = isDarkTheme,
-                    onEventClick = { selectedEvent = it },
+                    onEventClick = { selectedItem = it },
+                    onToggleTaskDone = viewModel::toggleTaskDone,
                     nestedScrollConnection = nestedScrollConnection
                  )
             }
@@ -223,7 +235,7 @@ fun PlanScreen(
             items(futureDates, key = { it }) { date ->
                  val isToday = date == today
                  val partitioned = if (isToday) {
-                     todayEvents.partition { it.isAllDay }
+                     todayEvents.partition { it.isAllDayItem }
                  } else {
                      groupedEvents[date]!!
                  }
@@ -233,7 +245,8 @@ fun PlanScreen(
                     partitionedEvents = partitioned,
                     fillEventCards = fillEventCards,
                     isDarkTheme = isDarkTheme,
-                    onEventClick = { selectedEvent = it },
+                    onEventClick = { selectedItem = it },
+                    onToggleTaskDone = viewModel::toggleTaskDone,
                     nestedScrollConnection = nestedScrollConnection,
                     isToday = isToday
                  )

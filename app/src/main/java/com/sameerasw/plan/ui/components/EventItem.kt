@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sameerasw.plan.ui.models.CalendarEvent
+import com.sameerasw.plan.ui.models.ScheduleItem
+import com.sameerasw.plan.ui.models.TaskItemModel
+import com.sameerasw.plan.data.local.TaskStatus
+import com.sameerasw.plan.data.local.TaskPriority
+import androidx.compose.material3.Checkbox
+import com.sameerasw.plan.data.local.TaskEntity
 import com.sameerasw.plan.utils.HapticUtil
 import com.sameerasw.plan.utils.TimeUtils
 import com.sameerasw.plan.utils.getAdjustedEventColor
@@ -37,8 +44,9 @@ import com.sameerasw.plan.utils.getCalendarShape
 
 @Composable
 fun EventItem(
-    event: CalendarEvent,
+    item: ScheduleItem,
     onClick: () -> Unit = {},
+    onToggleTaskDone: (TaskEntity) -> Unit = {},
     isHighlighted: Boolean = false,
     fillEventCards: Boolean = false,
     modifier: Modifier = Modifier
@@ -48,14 +56,20 @@ fun EventItem(
     val view = androidx.compose.ui.platform.LocalView.current
     val timeFormatter = remember(context) { TimeUtils.getTimeFormatter(context) }
     val isDarkTheme = isSystemInDarkTheme()
-    val eventColor = event.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+    
+    val isTask = item is TaskItemModel
+    val taskEntity = (item as? TaskItemModel)?.task
+    val calendarEvent = item as? CalendarEvent
+
+    val eventColor = item.itemColor?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
     
     val adjustedColor = remember(eventColor, fillEventCards, isDarkTheme) {
         getAdjustedEventColor(eventColor, fillEventCards, isDarkTheme)
     }
 
-    val isDeclined = event.selfAttendeeStatus == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED
-    val isStrikethrough = isDeclined
+    val isDeclined = calendarEvent?.selfAttendeeStatus == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED
+    val isTaskDone = taskEntity?.status == TaskStatus.DONE
+    val isStrikethrough = isDeclined || isTaskDone
     
     val containerColor = when {
         isHighlighted -> MaterialTheme.colorScheme.primary
@@ -92,21 +106,36 @@ fun EventItem(
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val shape = getCalendarShape(event.id)
+            val shape = getCalendarShape(item.itemId.hashCode().toLong())
             val indicatorBg = if (isHighlighted) eventColor else if (fillEventCards) contentColor else eventColor
             
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(24.dp)
                     .clip(shape)
                     .background(indicatorBg)
-            )
+            ) {
+                if (isTask && taskEntity != null) {
+                    val priorityColor = when (taskEntity.priority) {
+                        TaskPriority.MUST_DO -> Color.Red
+                        TaskPriority.SHOULD_DO -> Color.Yellow
+                        TaskPriority.WILL_DO -> Color.Green
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(priorityColor)
+                    )
+                }
+            }
             
             Spacer(modifier = Modifier.width(16.dp))
             
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = event.title,
+                    text = item.itemTitle,
                     style = MaterialTheme.typography.titleMedium.copy(
                         textDecoration = if (isStrikethrough) TextDecoration.LineThrough else null
                     ),
@@ -115,17 +144,24 @@ fun EventItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 
-                Text(
-                    text = "${event.start.format(timeFormatter)} - ${event.end.format(timeFormatter)}",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        textDecoration = if (isStrikethrough) TextDecoration.LineThrough else null
-                    ),
-                    color = secondaryContentColor
-                )
-                
-                if (!event.location.isNullOrEmpty()) {
+                if (!isTask || taskEntity?.dateTime != null) {
+                    val timeText = if (isTask) {
+                        item.startTime.format(timeFormatter)
+                    } else {
+                        "${item.startTime.format(timeFormatter)} - ${item.endTime.format(timeFormatter)}"
+                    }
                     Text(
-                        text = event.location,
+                        text = timeText,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDecoration = if (isStrikethrough) TextDecoration.LineThrough else null
+                        ),
+                        color = secondaryContentColor
+                    )
+                }
+                
+                if (!item.itemLocation.isNullOrEmpty()) {
+                    Text(
+                        text = item.itemLocation!!,
                         style = MaterialTheme.typography.bodySmall.copy(
                             textDecoration = if (isStrikethrough) TextDecoration.LineThrough else null
                         ),
@@ -134,6 +170,17 @@ fun EventItem(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+            
+            if (isTask && taskEntity != null) {
+                Spacer(modifier = Modifier.width(16.dp))
+                Checkbox(
+                    checked = isTaskDone,
+                    onCheckedChange = { 
+                        HapticUtil.performVirtualKeyHaptic(view)
+                        onToggleTaskDone(taskEntity)
+                    }
+                )
             }
         }
     }

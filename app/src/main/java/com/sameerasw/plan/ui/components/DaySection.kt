@@ -31,7 +31,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sameerasw.plan.R
-import com.sameerasw.plan.ui.models.CalendarEvent
+import com.sameerasw.plan.ui.models.ScheduleItem
 import com.sameerasw.plan.utils.HapticUtil
 import com.sameerasw.plan.utils.getAdjustedEventColor
 import com.sameerasw.plan.utils.getCalendarShape
@@ -42,10 +42,11 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun DaySection(
     date: LocalDate,
-    partitionedEvents: Pair<List<CalendarEvent>, List<CalendarEvent>>,
+    partitionedEvents: Pair<List<ScheduleItem>, List<ScheduleItem>>,
     fillEventCards: Boolean,
     isDarkTheme: Boolean,
-    onEventClick: (CalendarEvent) -> Unit,
+    onEventClick: (ScheduleItem) -> Unit,
+    onToggleTaskDone: (com.sameerasw.plan.data.local.TaskEntity) -> Unit = {},
     nestedScrollConnection: NestedScrollConnection,
     isToday: Boolean = false
 ) {
@@ -54,15 +55,15 @@ fun DaySection(
     val view = LocalView.current
     
     val (doneEvents, notDoneEvents) = if (isToday) {
-        timedEvents.partition { it.end.isBefore(currentTime) }
+        timedEvents.partition { it.endTime.isBefore(currentTime) }
     } else {
-        emptyList<CalendarEvent>() to timedEvents
+        emptyList<ScheduleItem>() to timedEvents
     }
 
     val (ongoingEvents, futureEvents) = if (isToday) {
-        notDoneEvents.partition { !it.start.isAfter(currentTime) && !it.end.isBefore(currentTime) }
+        notDoneEvents.partition { !it.startTime.isAfter(currentTime) && !it.endTime.isBefore(currentTime) }
     } else {
-        emptyList<CalendarEvent>() to notDoneEvents
+        emptyList<ScheduleItem>() to notDoneEvents
     }
 
     val dayTitle = when {
@@ -92,8 +93,8 @@ fun DaySection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp)
             ) {
-                items(allDayEvents, key = { it.id }) { event ->
-                    val eventColor = event.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+                items(allDayEvents, key = { it.itemId }) { event ->
+                    val eventColor = event.itemColor?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
                     val adjustedColor = getAdjustedEventColor(eventColor, fillEventCards, isDarkTheme)
                     val contentColor = if (fillEventCards) {
                         if (adjustedColor.luminance() > 0.5f) Color.Black else Color.White
@@ -106,9 +107,9 @@ fun DaySection(
                             HapticUtil.performUIHaptic(view)
                             onEventClick(event) 
                         },
-                        label = { Text(event.title) },
+                        label = { Text(event.itemTitle) },
                         leadingIcon = {
-                            val shape = getCalendarShape(event.id)
+                            val shape = getCalendarShape(event.itemId.hashCode().toLong())
                             Box(
                                 modifier = Modifier
                                     .size(16.dp)
@@ -138,8 +139,9 @@ fun DaySection(
                 RoundedCardContainer {
                     doneEvents.forEach { event ->
                         EventItem(
-                            event = event,
+                            item = event,
                             onClick = { onEventClick(event) },
+                            onToggleTaskDone = onToggleTaskDone,
                             fillEventCards = fillEventCards
                         )
                     }
@@ -155,8 +157,9 @@ fun DaySection(
                     RoundedCardContainer {
                         ongoingEvents.forEach { event ->
                             EventItem(
-                                event = event,
+                                item = event,
                                 onClick = { onEventClick(event) },
+                                onToggleTaskDone = onToggleTaskDone,
                                 isHighlighted = true,
                                 fillEventCards = fillEventCards
                             )
@@ -170,8 +173,9 @@ fun DaySection(
                 RoundedCardContainer {
                     futureEvents.forEach { event ->
                         EventItem(
-                            event = event,
+                            item = event,
                             onClick = { onEventClick(event) },
+                            onToggleTaskDone = onToggleTaskDone,
                             fillEventCards = fillEventCards
                         )
                     }
@@ -203,8 +207,9 @@ fun DaySection(
                 RoundedCardContainer {
                     timedEvents.forEach { event ->
                         EventItem(
-                            event = event,
+                            item = event,
                             onClick = { onEventClick(event) },
+                            onToggleTaskDone = onToggleTaskDone,
                             fillEventCards = fillEventCards
                         )
                     }

@@ -48,7 +48,7 @@ fun getCalendarShape(calendarId: Long): Shape {
         MaterialShapes.VerySunny
     )
     
-    val polygon = officialShapes[(calendarId % officialShapes.size).toInt()]
+    val polygon = officialShapes[kotlin.math.abs((calendarId % officialShapes.size).toInt())]
     return remember(polygon) {
         GenericShape { size, _ ->
             var first = true
