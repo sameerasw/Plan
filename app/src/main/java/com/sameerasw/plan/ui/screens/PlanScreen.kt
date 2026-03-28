@@ -146,8 +146,7 @@ fun PlanScreen(
                 )
             }
             is TaskItemModel -> {
-                // Task Detail Sheet to be implemented in Phase 4.
-                // For now, dismiss immediately.
+                viewModel.selectTask(item.task)
                 selectedItem = null
             }
         }

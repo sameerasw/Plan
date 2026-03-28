@@ -198,7 +198,8 @@ class MainActivity : AppCompatActivity() {
                         com.sameerasw.plan.ui.components.sheets.QuickAddTaskBottomSheet(
                             onDismissRequest = { showAddTaskSheet = false },
                             onTaskCreated = { planViewModel.createTask(it) },
-                            initialListId = currentListId
+                            initialListId = currentListId,
+                            allLists = lists
                         )
                     }
 
@@ -208,21 +209,23 @@ class MainActivity : AppCompatActivity() {
                             lists = lists,
                             onDismissRequest = { showAllListsSheet = false },
                             onCreateList = { title ->
-                                scope.launch {
-                                    taskRepository.createList(
-                                        com.sameerasw.plan.data.local.TaskListEntity(
-                                            title = title,
-                                            iconResName = "rounded_notes_24",
-                                            colorHex = "#FF0000"
-                                        )
-                                    )
-                                }
+                                planViewModel.createList(title)
                             },
                             onDeleteList = { id ->
-                                scope.launch {
-                                    taskRepository.deleteListSoft(id)
-                                }
+                                planViewModel.deleteList(id)
                             }
+                        )
+                    }
+
+                    // Task Detail / Edit Bottom Sheet
+                    val selectedTask by planViewModel.selectedTask.collectAsState()
+                    selectedTask?.let { task ->
+                        com.sameerasw.plan.ui.components.sheets.TaskDetailBottomSheet(
+                            task = task,
+                            allLists = lists,
+                            onDismissRequest = { planViewModel.selectTask(null) },
+                            onUpdateTask = { planViewModel.updateTask(it) },
+                            onDeleteTask = { planViewModel.deleteTask(it) }
                         )
                     }
 

@@ -16,4 +16,23 @@
     <string name="fill_event_cards_desc">Show solid colors on calendar event cards</string>
     <string name="no_calendars_found">No calendars found</string>
     <string name="action_add_task">Add Task</string>
+    <string name="new_task">New Task</string>
+    <string name="edit_task">Edit Task</string>
+    <string name="title">Title</string>
+    <string name="details_optional">Details (Optional)</string>
+    <string name="properties">Properties</string>
+    <string name="list">List</string>
+    <string name="date">Date</string>
+    <string name="time">Time</string>
+    <string name="target_list">Target List</string>
+    <string name="priority">Priority</string>
+    <string name="create_task">Create Task</string>
+    <string name="save_changes">Save Changes</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="my_lists">My Lists</string>
+    <string name="create_new_list">Create New List</string>
+    <string name="list_title">List title</string>
+    <string name="add">Add</string>
 </resources>

@@ -139,6 +139,33 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     
+    // 6. Tasks for specific list
+    private val _selectedListId = MutableStateFlow<String?>(null)
+    val selectedListId: StateFlow<String?> = _selectedListId.asStateFlow()
+    
+    private val _selectedTask = MutableStateFlow<com.sameerasw.plan.data.local.TaskEntity?>(null)
+    val selectedTask: StateFlow<com.sameerasw.plan.data.local.TaskEntity?> = _selectedTask.asStateFlow()
+
+    val allLists: StateFlow<List<com.sameerasw.plan.data.local.TaskListEntity>> = 
+        taskRepository.allLists.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val tasksInSelectedList: StateFlow<List<TaskItemModel>> = combine(
+        _selectedListId,
+        taskRepository.allTasks
+    ) { listId, allTasks ->
+        if (listId == null) emptyList()
+        else allTasks.filter { it.listId == listId }.map { TaskItemModel(it) }
+    }.flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setSelectedList(listId: String?) {
+        _selectedListId.value = listId
+    }
+
+    fun selectTask(task: com.sameerasw.plan.data.local.TaskEntity?) {
+        _selectedTask.value = task
+    }
+
     fun toggleTaskDone(task: TaskEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             val newStatus = if (task.status == TaskStatus.DONE) TaskStatus.PLANNED else TaskStatus.DONE
@@ -149,6 +176,36 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
     fun createTask(task: TaskEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             taskRepository.createTask(task)
+        }
+    }
+
+    fun updateTask(task: TaskEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            taskRepository.updateTask(task)
+        }
+    }
+
+    fun deleteTask(taskId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            taskRepository.deleteTaskSoft(taskId)
+        }
+    }
+
+    fun createList(title: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            taskRepository.createList(
+                com.sameerasw.plan.data.local.TaskListEntity(
+                    title = title,
+                    iconResName = "rounded_tasks_24",
+                    colorHex = "#848484"
+                )
+            )
+        }
+    }
+
+    fun deleteList(listId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            taskRepository.deleteListSoft(listId)
         }
     }
 

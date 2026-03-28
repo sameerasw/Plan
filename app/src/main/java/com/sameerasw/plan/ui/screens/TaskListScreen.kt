@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.sameerasw.plan.data.local.TaskListEntity
 import com.sameerasw.plan.data.repository.TaskRepository
@@ -39,24 +40,33 @@ fun TaskListScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp, top = 100.dp, bottom = 150.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = PaddingValues(
+                    start = 16.dp, 
+                    end = 16.dp, 
+                    top = 100.dp, 
+                    bottom = 150.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
                     Text(
                         text = list.title,
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 16.dp)
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
                 
-                items(tasks, key = { it.id }) { task ->
-                    EventItem(
-                        item = TaskItemModel(task),
-                        onClick = { /* TODO: Task Details */ },
-                        onToggleTaskDone = { planViewModel.toggleTaskDone(it) }
-                    )
+                item {
+                    com.sameerasw.plan.ui.components.RoundedCardContainer {
+                        tasks.forEach { task ->
+                            EventItem(
+                                item = TaskItemModel(task),
+                                onClick = { planViewModel.selectTask(task) },
+                                onToggleTaskDone = { planViewModel.toggleTaskDone(it) }
+                            )
+                        }
+                    }
                 }
             }
         }

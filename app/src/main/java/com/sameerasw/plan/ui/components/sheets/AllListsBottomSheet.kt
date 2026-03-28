@@ -1,25 +1,22 @@
 package com.sameerasw.plan.ui.components.sheets
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.List
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.sameerasw.plan.R
 import com.sameerasw.plan.data.local.TaskListEntity
 import com.sameerasw.plan.ui.components.RoundedCardContainer
 import com.sameerasw.plan.utils.HapticUtil
-import com.sameerasw.plan.utils.getCalendarShape
-import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,20 +27,19 @@ fun AllListsBottomSheet(
     onDeleteList: (String) -> Unit
 ) {
     val view = LocalView.current
-    val sheetState = rememberModalBottomSheetState()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showCreateDialog by remember { mutableStateOf(false) }
     var newListTitle by remember { mutableStateOf("") }
-
+    
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp)
+                .navigationBarsPadding()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -51,68 +47,73 @@ fun AllListsBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "My Lists",
+                    text = stringResource(R.string.my_lists),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
                 
                 IconButton(onClick = { 
                     HapticUtil.performUIHaptic(view)
-                    showAddDialog = true 
+                    showCreateDialog = true 
                 }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add List")
+                    Icon(
+                        painter = painterResource(id = R.drawable.rounded_add_24),
+                        contentDescription = stringResource(R.string.create_new_list)
+                    )
                 }
             }
-
+            
             Spacer(modifier = Modifier.height(16.dp))
-
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(lists, key = { it.id }) { list ->
-                    RoundedCardContainer(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        contentPadding = 12.dp,
-                        cornerRadius = 20.dp
+            
+            // Grouped-Card pattern for list items - matching detached card style
+            RoundedCardContainer{
+                lists.forEach { list ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                HapticUtil.performUIHaptic(view)
+                                // Selection logic could go here
+                            },
+                        shape = MaterialTheme.shapes.extraSmall,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceBright,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // List Indicator
-                            val shape = getCalendarShape(list.id.hashCode().toLong())
+                            // List color indicator
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(shape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.List,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp).align(Alignment.Center),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
+                                    .size(12.dp)
+                                    .background(
+                                        color = Color(android.graphics.Color.parseColor(list.colorHex)),
+                                        shape = CircleShape
+                                    )
+                            )
                             
                             Spacer(modifier = Modifier.width(16.dp))
                             
                             Text(
                                 text = list.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
                             )
                             
                             IconButton(onClick = { 
-                                HapticUtil.performVirtualKeyHaptic(view)
+                                HapticUtil.performUIHaptic(view)
                                 onDeleteList(list.id) 
                             }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Delete, 
-                                    contentDescription = "Delete",
-                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                    painter = painterResource(id = R.drawable.rounded_delete_24),
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -123,33 +124,36 @@ fun AllListsBottomSheet(
         }
     }
 
-    if (showAddDialog) {
+    if (showCreateDialog) {
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("New List") },
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text(stringResource(R.string.create_new_list)) },
             text = {
                 OutlinedTextField(
                     value = newListTitle,
                     onValueChange = { newListTitle = it },
-                    label = { Text("List Title") },
-                    singleLine = true
+                    label = { Text(stringResource(R.string.list_title)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (newListTitle.isNotBlank()) {
-                        HapticUtil.performUIHaptic(view)
-                        onCreateList(newListTitle)
-                        newListTitle = ""
-                        showAddDialog = false
+                TextButton(
+                    onClick = {
+                        if (newListTitle.isNotBlank()) {
+                            HapticUtil.performUIHaptic(view)
+                            onCreateList(newListTitle)
+                            newListTitle = ""
+                            showCreateDialog = false
+                        }
                     }
-                }) {
-                    Text("Create")
+                ) {
+                    Text(stringResource(R.string.add))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text("Cancel")
+                TextButton(onClick = { showCreateDialog = false }) {
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
