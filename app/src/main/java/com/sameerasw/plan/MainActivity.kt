@@ -10,12 +10,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -29,12 +29,15 @@ import com.sameerasw.plan.ui.components.EssentialsFloatingToolbar
 import com.sameerasw.plan.ui.components.ToolbarItem
 import com.sameerasw.plan.ui.modifiers.BlurDirection
 import com.sameerasw.plan.ui.modifiers.progressiveBlur
+import com.sameerasw.plan.ui.screens.PlanScreen
+import com.sameerasw.plan.ui.screens.PlanSettingsScreen
 import com.sameerasw.plan.ui.theme.PlanTheme
 import com.sameerasw.plan.utils.HapticUtil
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 class MainActivity : AppCompatActivity() {
-    private var isAppReady = true // For now, app is ready instantly
+    private var isAppReady = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -86,11 +89,12 @@ class MainActivity : AppCompatActivity() {
         setContent {
             PlanTheme {
                 val view = LocalView.current
-                var currentPage by remember { mutableIntStateOf(0) }
-                val backProgress = remember { Animatable(0f) }
+                val scope = rememberCoroutineScope()
+                val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+                var showPlanSettings by remember { mutableStateOf(false) }
 
                 val tabs = listOf(
-                    Triple(R.string.tab_tasks, R.drawable.rounded_tasks_24, 0),
+                    Triple(R.string.tab_tasks, R.drawable.rounded_calendar_view_day_24, 0),
                     Triple(R.string.tab_calendar, R.drawable.rounded_calendar_24, 1),
                     Triple(R.string.tab_notes, R.drawable.rounded_notes_24, 2),
                     Triple(R.string.tab_settings, R.drawable.rounded_settings_24, 3)
@@ -118,18 +122,48 @@ class MainActivity : AppCompatActivity() {
                                     direction = BlurDirection.TOP
                                 )
                         ) {
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .progressiveBlur(
+                                        blurRadius = 40f,
+                                        height = with(LocalDensity.current) { bottomToolbarPadding.toPx() },
+                                        direction = BlurDirection.BOTTOM
+                                    ),
+                                userScrollEnabled = true,
+                                beyondViewportPageCount = 1
+                            ) { page ->
+                                when (page) {
+                                    0 -> PlanScreen(
+                                        onSettingsClick = { showPlanSettings = true }
+                                    )
+                                    else -> Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Content for ${stringResource(tabs[page].first)}",
+                                            style = MaterialTheme.typography.headlineMedium
+                                        )
+                                    }
+                                }
+                            }
+
                             EssentialsFloatingToolbar(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .zIndex(1f),
-                                selectedIndex = currentPage,
+                                selectedIndex = pagerState.currentPage,
                                 items = tabs.map { (labelRes, iconRes, index) ->
                                     ToolbarItem(
                                         iconRes = iconRes,
                                         labelRes = labelRes,
                                         onClick = {
                                             HapticUtil.performUIHaptic(view)
-                                            currentPage = index
+                                            scope.launch {
+                                                pagerState.animateScrollToPage(index)
+                                            }
                                         }
                                     )
                                 },
@@ -138,7 +172,6 @@ class MainActivity : AppCompatActivity() {
                                     FloatingActionButton(
                                         onClick = {
                                             HapticUtil.performVirtualKeyHaptic(view)
-                                            // Handle FAB click
                                         },
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -152,47 +185,18 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                             )
-
-                            AnimatedContent(
-                                targetState = currentPage,
-                                transitionSpec = {
-                                    val animationSpec = tween<Float>(durationMillis = 400)
-                                    val slideOffset = 150
-                                    (fadeIn(animationSpec = animationSpec) + slideInVertically(
-                                        animationSpec = tween(durationMillis = 400),
-                                        initialOffsetY = { slideOffset }
-                                    )).togetherWith(
-                                        fadeOut(animationSpec = animationSpec) + slideOutVertically(
-                                            animationSpec = tween(durationMillis = 400),
-                                            targetOffsetY = { slideOffset }
-                                        )
-                                    )
-                                },
-                                modifier = Modifier
-                                    .scale(1f - (backProgress.value * 0.05f))
-                                    .alpha(1f - (backProgress.value * 0.3f))
-                                    .progressiveBlur(
-                                        blurRadius = 40f,
-                                        height = with(LocalDensity.current) { bottomToolbarPadding.toPx() },
-                                        direction = BlurDirection.BOTTOM
-                                    ),
-                                label = "Tab Transition"
-                            ) { targetPage ->
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                                        .padding(bottom = bottomToolbarPadding)
-                                        .padding(horizontal = 16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Content for ${stringResource(tabs[targetPage].first)}",
-                                        style = MaterialTheme.typography.headlineMedium
-                                    )
-                                }
-                            }
                         }
+                    }
+
+                    // Overlay Settings Screen
+                    AnimatedVisibility(
+                        visible = showPlanSettings,
+                        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                    ) {
+                        PlanSettingsScreen(
+                            onBack = { showPlanSettings = false }
+                        )
                     }
                 }
             }
