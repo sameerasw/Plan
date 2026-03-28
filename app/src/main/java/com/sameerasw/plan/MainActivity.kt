@@ -100,35 +100,28 @@ class MainActivity : AppCompatActivity() {
                     Triple(R.string.tab_settings, R.drawable.rounded_settings_24, 3)
                 )
 
-                val exitAlwaysScrollBehavior =
-                    FloatingToolbarDefaults.exitAlwaysScrollBehavior(exitDirection = FloatingToolbarExitDirection.Bottom)
-
                 Box(modifier = Modifier.fillMaxSize()) {
                     Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ) { innerPadding ->
-                        val statusBarHeightPx = with(LocalDensity.current) {
+                        val density = LocalDensity.current
+                        val statusBarHeightPx = with(density) {
                             WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
                         }
                         val bottomToolbarPadding = 130.dp
+                        val bottomBlurHeightPx = with(density) { bottomToolbarPadding.toPx() }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .progressiveBlur(
-                                    blurRadius = 40f,
-                                    height = statusBarHeightPx * 1.5f,
-                                    direction = BlurDirection.TOP
-                                )
-                        ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // Main Content with BOTTOM blur only at this level
+                            // (TOP blur will be handled per-screen to keep the Date Chip sharp)
                             HorizontalPager(
                                 state = pagerState,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .progressiveBlur(
                                         blurRadius = 40f,
-                                        height = with(LocalDensity.current) { bottomToolbarPadding.toPx() },
+                                        height = bottomBlurHeightPx,
                                         direction = BlurDirection.BOTTOM
                                     ),
                                 userScrollEnabled = true,
@@ -150,10 +143,11 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
 
+                            // Essentials Floating Toolbar - Always above blur
                             EssentialsFloatingToolbar(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .zIndex(1f),
+                                    .zIndex(2f),
                                 selectedIndex = pagerState.currentPage,
                                 items = tabs.map { (labelRes, iconRes, index) ->
                                     ToolbarItem(
@@ -167,11 +161,11 @@ class MainActivity : AppCompatActivity() {
                                         }
                                     )
                                 },
-                                scrollBehavior = exitAlwaysScrollBehavior,
                                 floatingActionButton = {
                                     FloatingActionButton(
                                         onClick = {
                                             HapticUtil.performVirtualKeyHaptic(view)
+                                            // Handle global FAB action if needed
                                         },
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -180,7 +174,7 @@ class MainActivity : AppCompatActivity() {
                                     ) {
                                         Icon(
                                             painter = painterResource(id = R.drawable.rounded_add_24),
-                                            contentDescription = stringResource(R.string.action_add_task)
+                                            contentDescription = "Add"
                                         )
                                     }
                                 }

@@ -1,76 +1,131 @@
 package com.sameerasw.plan.ui.modifiers
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Shader
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
 import android.os.Build
-import androidx.compose.runtime.remember
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import org.intellij.lang.annotations.Language
 
 enum class BlurDirection {
     TOP, BOTTOM
 }
 
+@Language("AGSL")
+private val PROGRESSIVE_BLUR_SKSL = """
+    uniform shader content;
+    uniform float blurRadius;
+    uniform float height;
+    uniform float contentHeight;
+    uniform int isTop;
+
+    half4 main(float2 fragCoord) {
+        float progress;
+        if (isTop == 1) {
+            progress = 1.0 - clamp(fragCoord.y / height, 0.0, 1.0);
+        } else {
+            progress = 1.0 - clamp((contentHeight - fragCoord.y) / height, 0.0, 1.0);
+        }
+        
+        // Easing curve for smoother transition (power curve)
+        progress = pow(progress, 1.5);
+        
+        float radius = progress * blurRadius;
+        
+        if (radius <= 0.0) {
+            return content.eval(fragCoord);
+        }
+
+        half4 accum = half4(0.0);
+        float weightSum = 0.0;
+        
+        // Random value for dithering based on pixel coordinates
+        float dither = fract(sin(dot(fragCoord, float2(12.9898, 78.233))) * 43758.5453);
+        float2 jitter = float2(dither - 0.5, fract(dither * 1.618) - 0.5);
+        
+        const int SAMPLES = 4; 
+        float offsetScale = radius / float(SAMPLES);
+        
+        for (int x = -SAMPLES; x <= SAMPLES; x++) {
+            for (int y = -SAMPLES; y <= SAMPLES; y++) {
+                // Apply jittered sampling with dither
+                float2 offset = (float2(float(x), float(y)) + jitter) * offsetScale;
+                
+                float distSq = dot(offset, offset);
+                float radiusSq = radius * radius;
+                
+                if (distSq <= radiusSq) {
+                    float weight = exp(-3.0 * distSq / radiusSq);
+                    accum += content.eval(fragCoord + offset) * weight;
+                    weightSum += weight;
+                }
+            }
+        }
+        
+        return accum / weightSum;
+    }
+""".trimIndent()
+
 /**
- * A modifier that applies a progressive blur effect (fade out blur) to one side of the content.
- * Works by masking the content with a gradient before rendering.
+ * Applies a high-fidelity progressive blur to the specified edge of the element.
+ * Only works on Android 13+ (API 33).
+ * Uses dynamic theme colors for the gradient overlay.
  */
 fun Modifier.progressiveBlur(
     blurRadius: Float,
     height: Float,
-    direction: BlurDirection = BlurDirection.TOP
+    direction: BlurDirection = BlurDirection.TOP,
+    showGradientOverlay: Boolean = true
 ): Modifier = composed {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || blurRadius <= 0f) {
-        return@composed this
-    }
-
-    remember(blurRadius, height, direction) {
-        Modifier.drawWithContent {
-            val width = size.width
-            val totalHeight = size.height
-
-            if (width > 0 && totalHeight > 0) {
-                drawContext.canvas.nativeCanvas.saveLayer(0f, 0f, width, totalHeight, null)
-                drawContent()
-
-                val paint = Paint().apply {
-                    isAntiAlias = true
-                    xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && blurRadius > 0f) {
+        val overlayColor = MaterialTheme.colorScheme.surfaceContainer
+        
+        this.then(
+            Modifier
+                .graphicsLayer {
+                    val shader = RuntimeShader(PROGRESSIVE_BLUR_SKSL)
+                    shader.setFloatUniform("blurRadius", blurRadius)
+                    shader.setFloatUniform("height", height)
+                    shader.setFloatUniform("contentHeight", size.height)
+                    shader.setIntUniform("isTop", if (direction == BlurDirection.TOP) 1 else 0)
+                    
+                    renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
+                        .asComposeRenderEffect()
                 }
-
-                val gradient = when (direction) {
-                    BlurDirection.TOP -> LinearGradient(
-                        0f, 0f, 0f, height,
-                        intArrayOf(0x00000000, 0xFF000000.toInt()),
-                        null,
-                        Shader.TileMode.CLAMP
-                    )
-                    BlurDirection.BOTTOM -> LinearGradient(
-                        0f, totalHeight - height, 0f, totalHeight,
-                        intArrayOf(0xFF000000.toInt(), 0x00000000),
-                        null,
-                        Shader.TileMode.CLAMP
-                    )
-                }
-
-                paint.shader = gradient
-                drawContext.canvas.nativeCanvas.drawRect(
-                    0f,
-                    if (direction == BlurDirection.TOP) 0f else totalHeight - height,
-                    width,
-                    if (direction == BlurDirection.TOP) height else totalHeight,
-                    paint
+                .then(
+                    if (showGradientOverlay) {
+                        Modifier.drawWithContent {
+                            drawContent()
+                            
+                            val brush = when (direction) {
+                                BlurDirection.TOP -> Brush.verticalGradient(
+                                    colors = listOf(
+                                        overlayColor,
+                                        Color.Transparent
+                                    ),
+                                    endY = height
+                                )
+                                BlurDirection.BOTTOM -> Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        overlayColor
+                                    ),
+                                    startY = size.height - height
+                                )
+                            }
+                            
+                            drawRect(brush = brush)
+                        }
+                    } else Modifier
                 )
-
-                drawContext.canvas.nativeCanvas.restore()
-            }
-        }
+        )
+    } else {
+        this
     }
 }

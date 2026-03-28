@@ -72,6 +72,8 @@ import com.sameerasw.plan.ui.components.sheets.EventDetailBottomSheet
 import com.sameerasw.plan.ui.models.CalendarEvent
 import com.sameerasw.plan.ui.viewmodels.PlanViewModel
 import com.sameerasw.plan.utils.HapticUtil
+import com.sameerasw.plan.ui.modifiers.BlurDirection
+import com.sameerasw.plan.ui.modifiers.progressiveBlur
 import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 
@@ -156,17 +158,28 @@ fun PlanScreen(
     val pastDates = remember(sortedDates) { sortedDates.filter { it.isBefore(today) } }
     val futureDates = remember(sortedDates) { sortedDates.filter { !it.isBefore(today) } }
 
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val statusBarHeightPx = with(density) {
+        topPadding.toPx()
+    }
+    val topBlurHeightPx = statusBarHeightPx + with(density) { 64.dp.toPx() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .progressiveBlur(
+                    blurRadius = 40f,
+                    height = topBlurHeightPx,
+                    direction = BlurDirection.TOP
+                ),
             state = listState,
             contentPadding = PaddingValues(
                 start = 16.dp, 
                 end = 16.dp, 
                 top = topPadding + 64.dp,
-                bottom = 100.dp
+                bottom = 150.dp // Extra space for FAB/Toolbar
             ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
